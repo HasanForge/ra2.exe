@@ -1,0 +1,55 @@
+name: build-ra2-exe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout packaging scripts
+        uses: actions/checkout@v4
+        with:
+          path: packaging
+
+      - name: Checkout rust-alert/ra2.exe
+        uses: actions/checkout@v4
+        with:
+          repository: rust-alert/ra2.exe
+          path: engine
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          architecture: x64
+
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
+      - name: Ensure engine's pinned Rust toolchain is installed
+        working-directory: engine
+        run: rustup show
+
+      - name: Install engine dependencies
+        working-directory: engine
+        run: pnpm install
+
+      - name: Build engine (native addon + CLI)
+        working-directory: engine
+        run: pnpm run build
+
+      - name: Package ra2.exe (Red Alert 2 edition)
+        run: node packaging/ci/package-edition.js ra2 engine release/ra2.exe
+
+      - name: Package ra2md.exe (Yuri's Revenge edition)
+        run: node packaging/ci/package-edition.js yr engine release/ra2md.exe
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ra2-ra2md-win-x64
+          path: release/*.exe
